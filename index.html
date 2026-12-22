@@ -127,7 +127,7 @@
   <h1>証明つきの、小さな音楽理論</h1>
   <p class="lede">音名、音程、音階、コード、コード進行を TypeScript で計算するおもちゃのライブラリです。計算の中心にある関数はすべて、PDD Kit の LemmaScript で Lean 4 に変換し、あらゆる入力について正しいことを証明してあります。下の試用欄は、その証明済みのコードをそのままブラウザで動かしています。</p>
   <ul class="facts">
-    <li>証明済みの関数 <b>53</b></li>
+    <li>証明済みの関数 <b>32</b></li>
     <li>正解と誤答の組 <b>74</b></li>
     <li>型レベル層との突き合わせ <b>1,344 件</b></li>
     <li><code>sorry</code> <b>0</b></li>
@@ -208,7 +208,7 @@ ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inSc
     <div class="between">↑ 証明済みのコアの出力から 1,344 件の型テストを生成し、tsc で突き合わせる</div>
     <div class="layer proof">
       <h3>証明済みのコア <span>LemmaScript → Lean 4</span></h3>
-      <p>音高、音程、音階、コード、進行の 5 モジュール、53 関数です。どれも純粋関数で、頭に書いた <code>//@ requires</code> と <code>//@ ensures</code> の契約を Lean で証明しています。出荷する JavaScript は注釈が消えるだけで、証明したコードと同じものです。</p>
+      <p>音高、音程、音階、コード、進行の 5 モジュール、32 関数です。どれも純粋関数で、頭に書いた <code>//@ requires</code> と <code>//@ ensures</code> の契約を Lean で証明しています。出荷する JavaScript は注釈が消えるだけで、証明したコードと同じものです。</p>
     </div>
     <div class="between">↑ 値を渡すだけ</div>
     <div class="layer trust">
