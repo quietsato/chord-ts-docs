@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chord-ts — 証明つきの小さな音楽理論</title>
+<meta name="description" content="音名、音程、音階、コード、コード進行を TypeScript で計算し、その全関数を PDD Kit の LemmaScript と Lean 4 で証明したおもちゃのライブラリ。">
+<style>
+  :root{
+    --paper:#f6f3ec; --ink:#1d1b17; --muted:#6b655a; --rule:#d9d2c3; --card:#fffdf8;
+    --accent:#8c2f1b; --proof:#2f5d3a; --proof-bg:#e6efe3; --trust:#8a6a12; --trust-bg:#f5ecd2; --type:#2c4a6e; --type-bg:#e3eaf3;
+    --serif:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    --mono:"SF Mono","Menlo","Consolas",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.85 var(--sans);text-wrap:pretty}
+  a{color:var(--type)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+  code,pre{font-family:var(--mono);font-size:13px}
+  :not(pre)>code{background:#ece6d9;padding:1px 5px}
+
+  /* 冒頭 */
+  header.top{padding:72px 0 40px;border-bottom:2px solid var(--ink)}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.08em;color:var(--accent)}
+  h1{font:600 clamp(34px,5vw,54px)/1.2 var(--serif);margin:14px 0 20px;letter-spacing:.01em}
+  .lede{font:18px/1.9 var(--serif);max-width:42em;margin:0}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:26px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+  .facts b{color:var(--ink);font-weight:600}
+  nav.toc{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:22px;font-size:14px}
+  nav.toc a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+  nav.toc a:hover{border-color:var(--accent)}
+
+  section{padding:56px 0;border-bottom:1px solid var(--rule)}
+  h2{font:600 26px/1.35 var(--serif);margin:0 0 6px;display:flex;gap:14px;align-items:baseline}
+  h2 .n{font:600 13px var(--mono);color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 26px;max-width:44em}
+  p{max-width:44em}
+
+  /* 試用欄 */
+  .controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;align-items:center;margin-bottom:26px}
+  .controls label{font-size:13px;color:var(--muted)}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg button{font:500 15px var(--sans);min-width:44px;min-height:40px;padding:4px 12px;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:3px;cursor:pointer;box-shadow:0 1px 0 var(--rule)}
+  .seg button:hover{border-color:var(--muted)}
+  .seg button:focus-visible{outline:2px solid var(--type);outline-offset:2px}
+  .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink);box-shadow:none;transform:translateY(1px)}
+  .panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+  .panel{background:var(--card);border:1px solid var(--rule);padding:20px 22px}
+  .panel.wide{grid-column:1/-1}
+  .panel h3{font:600 20px var(--serif);margin:0 0 4px}
+  .panel .extra{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:12px 0}
+  .panel .extra label{font-size:13px;color:var(--muted)}
+  ul.notes{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px;padding:0}
+  ul.notes li{font:600 17px var(--sans);min-width:40px;text-align:center;padding:3px 8px;border:1px solid var(--ink);background:#fff}
+  ul.notes li.out{background:var(--accent);border-color:var(--accent);color:#fff}
+  .contract{margin:14px 0 0;padding:10px 12px;background:var(--proof-bg);color:var(--proof);font:12px/1.6 var(--mono);white-space:pre-wrap;overflow-x:auto}
+  .contract::before{content:"この結果を保証する契約";display:block;font:600 11px var(--sans);letter-spacing:.06em;margin-bottom:4px}
+  ol.prog{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+  ol.prog>li{border:1px solid var(--rule);padding:10px 12px;background:#fff}
+  ol.prog b{font:600 19px var(--serif);display:block}
+  ol.prog small{font:12px var(--mono);color:var(--muted)}
+  ol.prog ul.notes{margin:8px 0 0}
+  ol.prog ul.notes li{font-size:14px;min-width:34px}
+  .legend{font-size:13px;color:var(--muted);margin-top:12px}
+  .legend i{display:inline-block;width:12px;height:12px;background:var(--accent);vertical-align:-1px;margin-right:6px}
+
+  /* 鍵盤。木の台に乗った象牙と黒檀の鍵。光は左上から */
+  .keys{--wk:calc(100% / 14);position:relative;height:118px;display:flex;padding:10px 10px 14px;background:linear-gradient(#3a2a1e,#2a1d14);border-radius:4px;box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 2px 6px rgba(0,0,0,.25)}
+  .keys .w{flex:1;position:relative;margin:0 1px;background:linear-gradient(#fffdf6 0%,#f4efe2 82%,#e2dccd 100%);border-radius:0 0 4px 4px;box-shadow:inset 0 -5px 0 #d6cfbf,0 2px 2px rgba(0,0,0,.35);transition:transform .08s ease-out,box-shadow .08s ease-out}
+  .keys .b{position:absolute;top:10px;left:calc(10px + (100% - 20px) / 14 * var(--x) - (100% - 20px) / 14 * .3);width:calc((100% - 20px) / 14 * .6);height:62%;z-index:2;background:linear-gradient(90deg,#1a1714,#34302b 45%,#1a1714);border-radius:0 0 3px 3px;box-shadow:inset 0 -7px 0 #0d0b09,1px 3px 3px rgba(0,0,0,.5);transition:transform .08s ease-out,box-shadow .08s ease-out}
+  .keys .on{transform:translateY(2px)}
+  .keys .w.on{background:linear-gradient(#f1e4d2 0%,#e8d4b9 100%);box-shadow:inset 0 -2px 0 #c9b291,0 1px 1px rgba(0,0,0,.35)}
+  .keys .b.on{background:linear-gradient(90deg,#5a2417,#8c2f1b 45%,#5a2417);box-shadow:inset 0 -3px 0 #3d150c,1px 1px 2px rgba(0,0,0,.5)}
+  .keys .w.on.out{background:linear-gradient(#e7b8a8,#d99581)}
+  .keys span{position:absolute;bottom:10px;left:0;right:0;text-align:center;font:600 12px var(--sans);color:var(--accent)}
+  .keys .b span{color:#fff;bottom:7px;font-size:10px}
+
+  /* 層の図 */
+  .layers{display:grid;gap:10px;max-width:760px}
+  .layer{border:1.5px solid;padding:14px 18px}
+  .layer h3{margin:0 0 4px;font:600 16px var(--sans);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .layer h3 span{font:500 12px var(--mono)}
+  .layer p{margin:0;font-size:14.5px}
+  .layer.type{border-color:var(--type);background:var(--type-bg)} .layer.type h3 span{color:var(--type)}
+  .layer.proof{border-color:var(--proof);background:var(--proof-bg)} .layer.proof h3 span{color:var(--proof)}
+  .layer.trust{border-color:var(--trust);background:var(--trust-bg);border-style:dashed} .layer.trust h3 span{color:var(--trust)}
+  .between{font:12.5px var(--mono);color:var(--muted);padding-left:18px}
+
+  /* 性質の一覧 */
+  ol.props{counter-reset:p;list-style:none;padding:0;margin:0;display:grid;gap:22px}
+  ol.props>li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 10px}
+  ol.props>li::before{counter-increment:p;content:counter(p,decimal-leading-zero);font:600 13px/2 var(--mono);color:var(--accent)}
+  ol.props h3{font:600 18px var(--serif);margin:0 0 4px}
+  ol.props p{margin:0 0 6px;font-size:15px}
+  pre.code{margin:6px 0 0;padding:12px 14px;background:#fff;border:1px solid var(--rule);overflow-x:auto;line-height:1.6}
+  pre.code .c{color:var(--muted)} pre.code .k{color:var(--proof);font-weight:600}
+
+  .spell{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 26px;font:600 30px var(--serif);margin:16px 0}
+  .spell small{font:12px var(--sans);color:var(--muted);display:block}
+
+  ol.flow{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);background:var(--card)}
+  ol.flow li{padding:16px 18px;border-right:1px solid var(--rule);font-size:14px}
+  ol.flow li:last-child{border-right:0}
+  ol.flow b{display:block;font:600 16px var(--serif);margin-bottom:4px}
+  ol.flow code{font-size:12px}
+
+  footer{padding:40px 0 64px;font-size:14px;color:var(--muted)}
+  footer ul{padding-left:1.2em}
+
+  @media (max-width:760px){
+    .panels{grid-template-columns:minmax(0,1fr)}
+    ol.props>li{grid-template-columns:minmax(0,1fr)}
+    .spell{font-size:24px;gap:4px 18px}
+    ol.flow{grid-template-columns:1fr} ol.flow li{border-right:0;border-bottom:1px solid var(--rule)}
+    .controls,.panel .extra{grid-template-columns:1fr}
+    .keys{height:96px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <div class="kicker">CHORD-TS</div>
+  <h1>証明つきの、小さな音楽理論</h1>
+  <p class="lede">音名、音程、音階、コード、コード進行を TypeScript で計算するおもちゃのライブラリです。計算の中心にある関数はすべて、PDD Kit の LemmaScript で Lean 4 に変換し、あらゆる入力について正しいことを証明してあります。下の試用欄は、その証明済みのコードをそのままブラウザで動かしています。</p>
+  <ul class="facts">
+    <li>証明済みの関数 <b>53</b></li>
+    <li>正解と誤答の組 <b>74</b></li>
+    <li>型レベル層との突き合わせ <b>1,344 件</b></li>
+    <li><code>sorry</code> <b>0</b></li>
+  </ul>
+  <nav class="toc" aria-label="目次">
+    <a href="#try">試してみる</a><a href="#spelling">綴りを保つ</a><a href="#layers">三つの層</a><a href="#props">証明した性質</a><a href="#flow">検証の流れ</a>
+  </nav>
+</div></header>
+
+<main>
+<section id="try"><div class="wrap">
+  <h2><span class="n">01</span>試してみる</h2>
+  <p class="sub">主音を選ぶと、音階、その主音を根音にしたコード、その長調でのコード進行が出ます。長調の音階から外れる音には色が付きます。</p>
+
+  <div class="controls">
+    <label>主音</label><div class="seg" id="letters"></div>
+    <label>臨時記号</label><div class="seg" id="accs"></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h3 id="scale-title"></h3>
+      <div class="extra"><label>種類</label><div class="seg" id="modes"></div></div>
+      <ul class="notes" id="scale-notes"></ul>
+      <div id="scale-keys"></div>
+      <pre class="contract">ensures forall(i, 0 &lt;= i &amp;&amp; i &lt; 7 ==&gt; \result[i].letter === (tonic.letter + i) % 7)
+ensures forall(i, 0 &lt;= i &amp;&amp; i + 1 &lt; \result.length ==&gt;
+  (pitchClass(\result[i]) + stepSize(mode, i)) % 12 === pitchClass(\result[i + 1]))</pre>
+    </div>
+
+    <div class="panel">
+      <h3 id="chord-title"></h3>
+      <div class="extra">
+        <label>種類</label><div class="seg" id="qualities"></div>
+        <label>sus</label><div class="seg" id="sus"></div>
+        <label>omit</label><div class="seg" id="omit"></div>
+      </div>
+      <ul class="notes" id="chord-notes"></ul>
+      <div id="chord-keys"></div>
+      <pre class="contract">// 音程の番号は 2 = M2, 3 = m3, 4 = M3, 5 = P4, 7 = d5, 8 = P5, 9 = A5
+ensures sus === 4 ==&gt; \result.includes(5) &amp;&amp; !\result.includes(3) &amp;&amp; !\result.includes(4)
+ensures omit5 === 1 ==&gt; !\result.includes(7) &amp;&amp; !\result.includes(8) &amp;&amp; !\result.includes(9)</pre>
+    </div>
+
+    <div class="panel wide">
+      <h3 id="prog-title"></h3>
+      <div class="extra"><label>進行</label><div class="seg" id="progs"></div></div>
+      <ol class="prog" id="prog-list"></ol>
+      <p class="legend"><i></i>長調の音階から外れる音</p>
+      <pre class="contract">// 王道、小室、カノン、ポップパンクは音階内に収まる
+ensures p &lt;= 3 ==&gt; diatonic(tonic, \result)
+// Just The Two Of Us の III7 は 3 度が音階から外れる
+ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inScale(tonic, 0, \result[1])</pre>
+    </div>
+  </div>
+</div></section>
+
+<section id="spelling"><div class="wrap">
+  <h2><span class="n">02</span>綴りを保つ</h2>
+  <p class="sub">同じ鍵盤を押す音でも、音楽理論では綴りが違えば別の音として扱います。</p>
+  <p>C♯ の長 3 度は、鍵盤の上では F と同じ位置です。けれど C から数えて 3 番目の音名は E なので、正しい綴りは E♯ です。B♯ の長 3 度なら D𝄪 になります。chord-ts は綴りを畳まずに保ち、そのうえで鳴る音も正しいことを、音名と音高の両方について証明しています。</p>
+  <div class="spell">
+    <div>C♯ + 長3度<small>根音と音程</small></div>
+    <div>E♯<small>chord-ts の答え</small></div>
+    <div style="color:var(--muted);text-decoration:line-through">F<small>鳴る音は同じだが綴りが誤り</small></div>
+  </div>
+  <p>元にした Rust 版は重嬰を異名同音に畳んでいたので、この性質は成り立っていませんでした。異名同音かどうかを比べたいときは、別の関数 <code>enharmonic</code> を使います。</p>
+</div></section>
+
+<section id="layers"><div class="wrap">
+  <h2><span class="n">03</span>三つの層</h2>
+  <p class="sub">TypeScript の型は実行時に消えるので、型レベルの計算そのものは証明できません。そこで値を計算するコアを証明し、型の層と文字列の層はそれぞれ別の方法で担保しています。</p>
+  <div class="layers">
+    <div class="layer type">
+      <h3>型レベル層 <span>tsc で検査</span></h3>
+      <p><code>Scale&lt;"Ab", "major"&gt;</code> が <code>["Ab", "Bb", "C", "Db", "Eb", "F", "G"]</code> になる型です。エディタでホバーすると構成音が見えます。</p>
+    </div>
+    <div class="between">↑ 証明済みのコアの出力から 1,344 件の型テストを生成し、tsc で突き合わせる</div>
+    <div class="layer proof">
+      <h3>証明済みのコア <span>LemmaScript → Lean 4</span></h3>
+      <p>音高、音程、音階、コード、進行の 5 モジュール、53 関数です。どれも純粋関数で、頭に書いた <code>//@ requires</code> と <code>//@ ensures</code> の契約を Lean で証明しています。出荷する JavaScript は注釈が消えるだけで、証明したコードと同じものです。</p>
+    </div>
+    <div class="between">↑ 値を渡すだけ</div>
+    <div class="layer trust">
+      <h3>表示とパース <span>テストで担保</span></h3>
+      <p><code>"F#m7"</code> のような文字列を読み、♯ ♭ 𝄪 で表示します。文字列処理は証明の対象から外し、往復テストで固めています。</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="props"><div class="wrap">
+  <h2><span class="n">04</span>証明した性質</h2>
+  <p class="sub">各性質には、正しい答えを証明する SPOT と、わざと誤った答えが証明できないことを確かめる反証用 SPOT を付けています。</p>
+  <ol class="props">
+    <li><div>
+      <h3>音程の解決は、綴りと響きの両方で正しい</h3>
+      <p>中心になる定理です。音名は音程の度数だけ進み、音高クラスは半音数だけ進みます。臨時記号の増減にも上限があります。</p>
+<pre class="code">export function resolve(n: Note, id: number): Note {
+  <span class="k">//@ requires</span> 0 &lt;= n.letter &amp;&amp; n.letter &lt;= 6 &amp;&amp; -8 &lt;= n.acc &amp;&amp; n.acc &lt;= 8
+  <span class="c">// 綴りが正しい: 音名が音程の度数だけ進む</span>
+  <span class="k">//@ ensures</span> \result.letter === (n.letter + stepsOf(id)) % 7
+  <span class="c">// 響きが正しい: 音高クラスが半音数だけ進む</span>
+  <span class="k">//@ ensures</span> pitchClass(\result) === (pitchClass(n) + semitonesOf(id)) % 12
+  <span class="c">// 臨時記号は入力から 2 つまでしか離れない</span>
+  <span class="k">//@ ensures</span> n.acc - 2 &lt;= \result.acc &amp;&amp; \result.acc &lt;= n.acc + 2</pre>
+    </div></li>
+    <li><div>
+      <h3>音階は 7 つの音名を一度ずつ順に使う</h3>
+      <p>長調は全全半全全全半、自然短音階は全半全全半全全の歩幅になり、最後の一歩で主音のオクターブ上に戻ります。</p>
+    </div></li>
+    <li><div>
+      <h3>コードの構成音は、種類ごとの音程を根音から解決したもの</h3>
+      <p>sus2 と sus4 は 3 度を 2 度か 4 度に替え、omit は指定の 1 度、3 度、5 度だけを抜きます。音程は低い順に並びます。</p>
+    </div></li>
+    <li><div>
+      <h3>進行が音階に収まるかどうか</h3>
+      <p>王道、小室、カノン、ポップパンクの各進行は、どの長調でも構成音がすべて音階内に収まります。Just The Two Of Us は III7 の 3 度、Vm7 の短 3 度、I7 の 7 度が音階から外れることを、そのまま定理にしています。</p>
+    </div></li>
+    <li><div>
+      <h3>音高クラスは 0 から 11 に収まる</h3>
+      <p>Lean では数が無限の整数として扱われ、負の数の剰余は JavaScript と結果が違います。コードは剰余の前に法を足す書き方にそろえ、この差が出ないようにしています。</p>
+    </div></li>
+  </ol>
+</div></section>
+
+<section id="flow"><div class="wrap">
+  <h2><span class="n">05</span>検証の流れ</h2>
+  <p class="sub">証明は CI で毎回やり直します。どれか一つでも崩れると、マージできません。</p>
+  <ol class="flow">
+    <li><b>Lean を生成する</b>TypeScript と契約から <code>lsc</code> が Lean の定義を作ります。コミット済みのものと差分があれば失敗します。</li>
+    <li><b>証明をビルドする</b>手書きの証明を Lean 4 でビルドします。<code>sorry</code> が一つでもあれば失敗します。</li>
+    <li><b>トラストゲート</b>全関数に証明があること、未承認の公理や <code>native_decide</code> がないこと、反証用 SPOT が証明できないことを確かめます。</li>
+    <li><b>型を突き合わせる</b>コアの出力から型テストを生成し直し、型レベル層が同じ答えを出すことを tsc で検査します。</li>
+  </ol>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>ソースコードは非公開です。このページは公開用に書き出したものです。</p>
+  <ul>
+    <li>元にした Rust 版: <a href="https://github.com/quietsato/chord">quietsato/chord</a></li>
+    <li>証明の道具: <a href="https://github.com/githubnext/pdd-kit">PDD Kit</a> と LemmaScript、<a href="https://lean-lang.org/">Lean 4</a></li>
+  </ul>
+</div></footer>
+
+<script type="module">function X(e){return e===0?0:e===1?2:e===2?4:e===3?5:e===4?7:e===5?9:11}function g(e){return(X(e.letter)+e.acc+12)%12}function O(e){return e===0?0:e<=2?1:e<=4?2:e<=6?3:e<=9?4:e<=11?5:6}function $(e){return e===0?0:e===1?1:e===2?2:e===3?3:e===4?4:e===5?5:e===6||e===7?6:e===8?7:e===9||e===10?8:e===11||e===12?9:e===13?10:11}function N(e,t){let r=(e.letter+O(t))%7,u=g({letter:e.letter,acc:0}),i=g({letter:r,acc:0}),f=i<u?12:0;return{letter:r,acc:e.acc+$(t)+u-i-f}}var x=0,J=1;function H(e,t){return e===0?t===0?0:t===1?2:t===2?4:t===3?5:t===4?8:t===5?11:14:t===0?0:t===1?2:t===2?3:t===3?5:t===4?8:t===5?10:13}function l(e,t,r){return N(e,H(t,r))}function q(e,t){return[l(e,t,0),l(e,t,1),l(e,t,2),l(e,t,3),l(e,t,4),l(e,t,5),l(e,t,6)]}function T(e,t,r){return l(e,t,(r.letter+7-e.letter)%7).acc===r.acc}var y=0,S=1,C=2,L=3,R=4,I=5,P=6;function w(e){return e===0?[0,4,8]:e===1?[0,3,8]:e===2?[0,4,9]:e===3?[0,3,7]:e===4?[0,4,8,13]:e===5?[0,4,8,14]:[0,3,8,13]}function F(e,t,r,u,i){let f=w(e);return(t===0?f:f.filter(c=>c<(t===2?2:5)&&c!==3&&c!==4).concat([t===2?2:5]).concat(f.filter(c=>c>(t===2?2:5)&&c!==3&&c!==4))).filter(c=>!(r===1&&c===0)&&!(u===1&&(c===3||c===4))&&!(i===1&&(c===7||c===8||c===9)))}function Z(e,t,r){if(r.length===0)return[];let u=N({letter:e,acc:t},r[0]);if(r.length===1)return[u];let i=N({letter:e,acc:t},r[1]);if(r.length===2)return[u,i];let f=N({letter:e,acc:t},r[2]);return r.length===3?[u,i,f]:[u,i,f,N({letter:e,acc:t},r[3])]}function A(e,t,r,u,i,f){return Z(e.letter,e.acc,F(t,r,u,i,f))}var G=0,k=1,j=2,V=3,E=4;function W(e){return e===2?8:e===4?5:4}function U(e,t){return e===0?t===0?1:t===1?5:t===2?6:4:e===1?t===0?6:t===1?4:t===2?5:1:e===2?t===0?1:t===1?5:t===2?6:t===3?3:t===4?4:t===5?1:t===6?4:5:e===3?t===0?4:t===1?5:t===2?3:6:t===0?4:t===1?3:t===2?6:t===3?5:1}function D(e,t){return e===0?t===2?1:0:e===1?t===0?1:0:e===2?t===2||t===3?1:0:e===3?t===0?5:t===1?4:t===2?6:1:t===0?5:t===1?4:t===2||t===3?6:4}function ee(e,t,r){return l(t,0,U(e,r)-1)}function K(e,t,r){return A(ee(e,t,r),D(e,r),0,0,0,0)}var te="CDEFGAB";function d(e){let t=Math.abs(e.acc),[r,u]=e.acc>=0?["\u266F","\u{1D12A}"]:["\u266D","\u{1D12B}"];return te[e.letter]+(t%2===1?r:"")+u.repeat(Math.floor(t/2))}var re=["C","D","E","F","G","A","B"],_=[[y,"","\u30E1\u30B8\u30E3\u30FC"],[S,"m","\u30DE\u30A4\u30CA\u30FC"],[R,"7","\u30BB\u30D6\u30F3\u30B9"],[I,"maj7","\u30E1\u30B8\u30E3\u30FC\u30BB\u30D6\u30F3\u30B9"],[P,"m7","\u30DE\u30A4\u30CA\u30FC\u30BB\u30D6\u30F3\u30B9"],[C,"aug","\u30AA\u30FC\u30AE\u30E5\u30E1\u30F3\u30C8"],[L,"dim","\u30C7\u30A3\u30DF\u30CB\u30C3\u30B7\u30E5"]],Q=[[V,"\u738B\u9053\u9032\u884C"],[k,"\u5C0F\u5BA4\u9032\u884C"],[j,"\u30AB\u30CE\u30F3\u9032\u884C"],[G,"\u30DD\u30C3\u30D7\u30D1\u30F3\u30AF\u9032\u884C"],[E,"Just The Two Of Us"]],ne=["I","II","III","IV","V","VI","VII"],o={letter:0,acc:0,mode:x,quality:I,sus:0,omit:0,prog:E},m=e=>document.querySelector(e);function h(e,t,r,u){e.replaceChildren(...t.map(([i,f])=>{let p=document.createElement("button");return p.type="button",p.textContent=f,p.setAttribute("aria-pressed",String(r()===i)),p.addEventListener("click",()=>{u(i),z()}),p}))}var oe=[0,2,4,5,7,9,11];function Y(e,t,r){let u=[],i=-1;for(let s of t){let a=g(s);for(;a<=i;)a+=12;u.push({pos:a,n:s}),i=a}let f=new Map(u.map(s=>[s.pos,s.n])),p=[],c=[],n=0;for(let s=0;s<24;s++){let b=f.get(s),a=b?r(b)?"on out":"on":"",M=b?`<span>${d(b)}</span>`:"";oe.includes(s%12)?(p.push(`<div class="w ${a}">${M}</div>`),n++):c.push(`<div class="b ${a}" style="--x:${n}">${M}</div>`)}e.innerHTML=`<div class="keys">${p.join("")}${c.join("")}</div>`}var v=(e,t)=>e.map(r=>`<li class="${t(r)?"out":""}">${d(r)}</li>`).join("");function z(){let e={letter:o.letter,acc:o.acc},t=d(e);h(m("#letters"),re.map((n,s)=>[s,n]),()=>o.letter,n=>o.letter=n),h(m("#accs"),[[-1,"\u266D"],[0,"\u266E"],[1,"\u266F"]],()=>o.acc,n=>o.acc=n),h(m("#modes"),[[x,"\u9577\u8ABF"],[J,"\u81EA\u7136\u77ED\u97F3\u968E"]],()=>o.mode,n=>o.mode=n),h(m("#qualities"),_.map(([n,s])=>[n,`${t}${s}`]),()=>o.quality,n=>o.quality=n),h(m("#sus"),[[0,"\u306A\u3057"],[2,"sus2"],[4,"sus4"]],()=>o.sus,n=>o.sus=n),h(m("#omit"),[[0,"\u306A\u3057"],[1,"omit1"],[3,"omit3"],[5,"omit5"]],()=>o.omit,n=>o.omit=n),h(m("#progs"),Q,()=>o.prog,n=>o.prog=n);let r=q(e,o.mode);m("#scale-title").textContent=`${t} ${o.mode===x?"\u9577\u8ABF":"\u81EA\u7136\u77ED\u97F3\u968E"}`,m("#scale-notes").innerHTML=v(r,()=>!1),Y(m("#scale-keys"),[...r,r[0]],()=>!1);let u=o.omit,i=A(e,o.quality,o.sus,u===1?1:0,u===3?1:0,u===5?1:0),f=_.find(([n])=>n===o.quality);m("#chord-title").textContent=`${t}${f[1]}${o.sus?`sus${o.sus}`:""}${u?`(omit${u})`:""}`,m("#chord-notes").innerHTML=v(i,()=>!1),Y(m("#chord-keys"),i,()=>!1);let p=n=>!T(e,x,n),c=[];for(let n=0;n<W(o.prog);n++){let s=K(o.prog,e,n),b=_.find(([B])=>B===D(o.prog,n))?.[1]??"",a=`${d(s[0])}${b}`,M=`${ne[U(o.prog,n)-1]??"?"}${b}`;c.push(`<li><b>${a}</b><small>${M}</small><ul class="notes">${v(s,p)}</ul></li>`)}m("#prog-title").textContent=`${t} \u9577\u8ABF\u306E${Q.find(([n])=>n===o.prog)[1]}`,m("#prog-list").innerHTML=c.join("")}z();
+</script>
+</body>
+</html>
