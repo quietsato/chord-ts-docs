@@ -127,9 +127,9 @@
   <h1>証明つきの、小さな音楽理論</h1>
   <p class="lede">音名、音程、音階、コード、コード進行を TypeScript で計算するおもちゃのライブラリです。計算の中心にある関数はすべて、PDD Kit の LemmaScript で Lean 4 に変換し、あらゆる入力について正しいことを証明してあります。下の試用欄は、その証明済みのコードをそのままブラウザで動かしています。</p>
   <ul class="facts">
-    <li>証明済みの関数 <b>32</b></li>
-    <li>正解と誤答の組 <b>74</b></li>
-    <li>型レベル層との突き合わせ <b>1,344 件</b></li>
+    <li>証明済みの関数 <b>30</b></li>
+    <li>正解と誤答の組 <b>58</b></li>
+    <li>型レベル層との突き合わせ <b>4,662 件</b></li>
     <li><code>sorry</code> <b>0</b></li>
   </ul>
   <nav class="toc" aria-label="目次">
@@ -153,9 +153,10 @@
       <div class="extra"><label>種類</label><div class="seg" id="modes"></div></div>
       <ul class="notes" id="scale-notes"></ul>
       <div id="scale-keys"></div>
-      <pre class="contract">ensures forall(i, 0 &lt;= i &amp;&amp; i &lt; 7 ==&gt; \result[i].letter === (tonic.letter + i) % 7)
-ensures forall(i, 0 &lt;= i &amp;&amp; i + 1 &lt; \result.length ==&gt;
-  (pitchClass(\result[i]) + stepSize(mode, i)) % 12 === pitchClass(\result[i + 1]))</pre>
+      <pre class="contract">// 旋法は音程の並びで渡す。d 番目の音は主音から mode[d] だけ上
+ensures \result === resolve(tonic, mode[d])
+ensures \result.letter === (tonic.letter + d) % 7
+ensures pitchClass(\result) === (pitchClass(tonic) + semitonesOf(mode[d])) % 12</pre>
     </div>
 
     <div class="panel">
@@ -167,9 +168,12 @@ ensures forall(i, 0 &lt;= i &amp;&amp; i + 1 &lt; \result.length ==&gt;
       </div>
       <ul class="notes" id="chord-notes"></ul>
       <div id="chord-keys"></div>
-      <pre class="contract">// 音程の番号は 2 = M2, 3 = m3, 4 = M3, 5 = P4, 7 = d5, 8 = P5, 9 = A5
-ensures sus === 4 ==&gt; \result.includes(5) &amp;&amp; !\result.includes(3) &amp;&amp; !\result.includes(4)
-ensures omit5 === 1 ==&gt; !\result.includes(7) &amp;&amp; !\result.includes(8) &amp;&amp; !\result.includes(9)</pre>
+      <pre class="contract">// omit: 指定した度数の音だけが抜ける。どんなコードでも成り立つ
+ensures forall(id, 0 &lt;= id &amp;&amp; id &lt;= 14 ==&gt;
+  \result.includes(id) === (ivs.includes(id) &amp;&amp; stepsOf(id) !== degree - 1))
+// sus: 3 度が抜けて by が入る
+ensures forall(id, 0 &lt;= id &amp;&amp; id &lt;= 14 ==&gt;
+  \result.includes(id) === ((ivs.includes(id) &amp;&amp; stepsOf(id) !== 2) || id === by))</pre>
     </div>
 
     <div class="panel wide">
@@ -177,10 +181,8 @@ ensures omit5 === 1 ==&gt; !\result.includes(7) &amp;&amp; !\result.includes(8) 
       <div class="extra"><label>進行</label><div class="seg" id="progs"></div></div>
       <ol class="prog" id="prog-list"></ol>
       <p class="legend"><i></i>長調の音階から外れる音</p>
-      <pre class="contract">// 王道、小室、カノン、ポップパンクは音階内に収まる
-ensures p &lt;= 3 ==&gt; diatonic(tonic, \result)
-// Just The Two Of Us の III7 は 3 度が音階から外れる
-ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inScale(tonic, 0, \result[1])</pre>
+      <pre class="contract">// ある音が音階に入るかどうかは主音によらず、旋法、度数、音程だけで決まる
+ensures inScale(tonic, mode, resolve(scaleDegree(tonic, mode, d), id)) === fits(mode, d, id)</pre>
     </div>
   </div>
 </div></section>
@@ -205,10 +207,10 @@ ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inSc
       <h3>型レベル層 <span>tsc で検査</span></h3>
       <p><code>Scale&lt;"Ab", "major"&gt;</code> が <code>["Ab", "Bb", "C", "Db", "Eb", "F", "G"]</code> になる型です。エディタでホバーすると構成音が見えます。</p>
     </div>
-    <div class="between">↑ 証明済みのコアの出力から 1,344 件の型テストを生成し、tsc で突き合わせる</div>
+    <div class="between">↑ 証明済みのコアの出力から 4,662 件の型テストを生成し、tsc で突き合わせる</div>
     <div class="layer proof">
       <h3>証明済みのコア <span>LemmaScript → Lean 4</span></h3>
-      <p>音高、音程、音階、コード、進行の 5 モジュール、32 関数です。どれも純粋関数で、頭に書いた <code>//@ requires</code> と <code>//@ ensures</code> の契約を Lean で証明しています。出荷する JavaScript は注釈が消えるだけで、証明したコードと同じものです。</p>
+      <p>音高、音程、音階、コード、進行の 5 モジュール、30 関数です。どれも純粋関数で、頭に書いた <code>//@ requires</code> と <code>//@ ensures</code> の契約を Lean で証明しています。出荷する JavaScript は注釈が消えるだけで、証明したコードと同じものです。</p>
     </div>
     <div class="between">↑ 値を渡すだけ</div>
     <div class="layer trust">
@@ -236,15 +238,15 @@ ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inSc
     </div></li>
     <li><div>
       <h3>音階は 7 つの音名を一度ずつ順に使う</h3>
-      <p>長調は全全半全全全半、自然短音階は全半全全半全全の歩幅になり、最後の一歩で主音のオクターブ上に戻ります。</p>
+      <p>旋法は主音からの音程の並びで表します。並びが 7 つの音名を順に使っていれば、どの主音から始めても音階の綴りと響きが正しくなります。長調と自然短音階はその例で、ほかの旋法も並びを書けば同じ定理が当てはまります。</p>
     </div></li>
     <li><div>
       <h3>コードの構成音は、種類ごとの音程を根音から解決したもの</h3>
-      <p>sus2 と sus4 は 3 度を 2 度か 4 度に替え、omit は指定の 1 度、3 度、5 度だけを抜きます。音程は低い順に並びます。</p>
+      <p>コードは音程の並びで表し、音の数に上限はありません。sus は 3 度をほかの音程に替え、omit は指定した度数の音だけを抜きます。どんなコードに対しても答えは一つに決まり、音程は低い順に並びます。</p>
     </div></li>
     <li><div>
-      <h3>進行が音階に収まるかどうか</h3>
-      <p>王道、小室、カノン、ポップパンクの各進行は、どの長調でも構成音がすべて音階内に収まります。Just The Two Of Us は III7 の 3 度、Vm7 の短 3 度、I7 の 7 度が音階から外れることを、そのまま定理にしています。</p>
+      <h3>音階に収まるかどうかは、主音によらない</h3>
+      <p>コードのある音が音階に入るかどうかは、旋法、度数、音程だけで決まります。これを、あらゆる主音と、7 つの音名を一度ずつ使うあらゆる旋法について証明しています。そのため進行ごとの証明は要りません。王道、小室、カノン、ポップパンクが長調の音階に収まること、Just The Two Of Us の III7 の 3 度、Vm7 の短 3 度、I7 の 7 度が外れることは、この定理に進行を当てはめた例として確かめています。</p>
     </div></li>
     <li><div>
       <h3>音高クラスは 0 から 11 に収まる</h3>
@@ -273,7 +275,7 @@ ensures p === 4 &amp;&amp; i === 1 ==&gt; 1 &lt; \result.length &amp;&amp; !inSc
   </ul>
 </div></footer>
 
-<script type="module">function X(e){return e===0?0:e===1?2:e===2?4:e===3?5:e===4?7:e===5?9:11}function g(e){return(X(e.letter)+e.acc+12)%12}function O(e){return e===0?0:e<=2?1:e<=4?2:e<=6?3:e<=9?4:e<=11?5:6}function $(e){return e===0?0:e===1?1:e===2?2:e===3?3:e===4?4:e===5?5:e===6||e===7?6:e===8?7:e===9||e===10?8:e===11||e===12?9:e===13?10:11}function N(e,t){let r=(e.letter+O(t))%7,u=g({letter:e.letter,acc:0}),i=g({letter:r,acc:0}),f=i<u?12:0;return{letter:r,acc:e.acc+$(t)+u-i-f}}var x=0,J=1;function H(e,t){return e===0?t===0?0:t===1?2:t===2?4:t===3?5:t===4?8:t===5?11:14:t===0?0:t===1?2:t===2?3:t===3?5:t===4?8:t===5?10:13}function l(e,t,r){return N(e,H(t,r))}function q(e,t){return[l(e,t,0),l(e,t,1),l(e,t,2),l(e,t,3),l(e,t,4),l(e,t,5),l(e,t,6)]}function T(e,t,r){return l(e,t,(r.letter+7-e.letter)%7).acc===r.acc}var y=0,S=1,C=2,L=3,R=4,I=5,P=6;function w(e){return e===0?[0,4,8]:e===1?[0,3,8]:e===2?[0,4,9]:e===3?[0,3,7]:e===4?[0,4,8,13]:e===5?[0,4,8,14]:[0,3,8,13]}function F(e,t,r,u,i){let f=w(e);return(t===0?f:f.filter(c=>c<(t===2?2:5)&&c!==3&&c!==4).concat([t===2?2:5]).concat(f.filter(c=>c>(t===2?2:5)&&c!==3&&c!==4))).filter(c=>!(r===1&&c===0)&&!(u===1&&(c===3||c===4))&&!(i===1&&(c===7||c===8||c===9)))}function Z(e,t,r){if(r.length===0)return[];let u=N({letter:e,acc:t},r[0]);if(r.length===1)return[u];let i=N({letter:e,acc:t},r[1]);if(r.length===2)return[u,i];let f=N({letter:e,acc:t},r[2]);return r.length===3?[u,i,f]:[u,i,f,N({letter:e,acc:t},r[3])]}function A(e,t,r,u,i,f){return Z(e.letter,e.acc,F(t,r,u,i,f))}var G=0,k=1,j=2,V=3,E=4;function W(e){return e===2?8:e===4?5:4}function U(e,t){return e===0?t===0?1:t===1?5:t===2?6:4:e===1?t===0?6:t===1?4:t===2?5:1:e===2?t===0?1:t===1?5:t===2?6:t===3?3:t===4?4:t===5?1:t===6?4:5:e===3?t===0?4:t===1?5:t===2?3:6:t===0?4:t===1?3:t===2?6:t===3?5:1}function D(e,t){return e===0?t===2?1:0:e===1?t===0?1:0:e===2?t===2||t===3?1:0:e===3?t===0?5:t===1?4:t===2?6:1:t===0?5:t===1?4:t===2||t===3?6:4}function ee(e,t,r){return l(t,0,U(e,r)-1)}function K(e,t,r){return A(ee(e,t,r),D(e,r),0,0,0,0)}var te="CDEFGAB";function d(e){let t=Math.abs(e.acc),[r,u]=e.acc>=0?["\u266F","\u{1D12A}"]:["\u266D","\u{1D12B}"];return te[e.letter]+(t%2===1?r:"")+u.repeat(Math.floor(t/2))}var re=["C","D","E","F","G","A","B"],_=[[y,"","\u30E1\u30B8\u30E3\u30FC"],[S,"m","\u30DE\u30A4\u30CA\u30FC"],[R,"7","\u30BB\u30D6\u30F3\u30B9"],[I,"maj7","\u30E1\u30B8\u30E3\u30FC\u30BB\u30D6\u30F3\u30B9"],[P,"m7","\u30DE\u30A4\u30CA\u30FC\u30BB\u30D6\u30F3\u30B9"],[C,"aug","\u30AA\u30FC\u30AE\u30E5\u30E1\u30F3\u30C8"],[L,"dim","\u30C7\u30A3\u30DF\u30CB\u30C3\u30B7\u30E5"]],Q=[[V,"\u738B\u9053\u9032\u884C"],[k,"\u5C0F\u5BA4\u9032\u884C"],[j,"\u30AB\u30CE\u30F3\u9032\u884C"],[G,"\u30DD\u30C3\u30D7\u30D1\u30F3\u30AF\u9032\u884C"],[E,"Just The Two Of Us"]],ne=["I","II","III","IV","V","VI","VII"],o={letter:0,acc:0,mode:x,quality:I,sus:0,omit:0,prog:E},m=e=>document.querySelector(e);function h(e,t,r,u){e.replaceChildren(...t.map(([i,f])=>{let p=document.createElement("button");return p.type="button",p.textContent=f,p.setAttribute("aria-pressed",String(r()===i)),p.addEventListener("click",()=>{u(i),z()}),p}))}var oe=[0,2,4,5,7,9,11];function Y(e,t,r){let u=[],i=-1;for(let s of t){let a=g(s);for(;a<=i;)a+=12;u.push({pos:a,n:s}),i=a}let f=new Map(u.map(s=>[s.pos,s.n])),p=[],c=[],n=0;for(let s=0;s<24;s++){let b=f.get(s),a=b?r(b)?"on out":"on":"",M=b?`<span>${d(b)}</span>`:"";oe.includes(s%12)?(p.push(`<div class="w ${a}">${M}</div>`),n++):c.push(`<div class="b ${a}" style="--x:${n}">${M}</div>`)}e.innerHTML=`<div class="keys">${p.join("")}${c.join("")}</div>`}var v=(e,t)=>e.map(r=>`<li class="${t(r)?"out":""}">${d(r)}</li>`).join("");function z(){let e={letter:o.letter,acc:o.acc},t=d(e);h(m("#letters"),re.map((n,s)=>[s,n]),()=>o.letter,n=>o.letter=n),h(m("#accs"),[[-1,"\u266D"],[0,"\u266E"],[1,"\u266F"]],()=>o.acc,n=>o.acc=n),h(m("#modes"),[[x,"\u9577\u8ABF"],[J,"\u81EA\u7136\u77ED\u97F3\u968E"]],()=>o.mode,n=>o.mode=n),h(m("#qualities"),_.map(([n,s])=>[n,`${t}${s}`]),()=>o.quality,n=>o.quality=n),h(m("#sus"),[[0,"\u306A\u3057"],[2,"sus2"],[4,"sus4"]],()=>o.sus,n=>o.sus=n),h(m("#omit"),[[0,"\u306A\u3057"],[1,"omit1"],[3,"omit3"],[5,"omit5"]],()=>o.omit,n=>o.omit=n),h(m("#progs"),Q,()=>o.prog,n=>o.prog=n);let r=q(e,o.mode);m("#scale-title").textContent=`${t} ${o.mode===x?"\u9577\u8ABF":"\u81EA\u7136\u77ED\u97F3\u968E"}`,m("#scale-notes").innerHTML=v(r,()=>!1),Y(m("#scale-keys"),[...r,r[0]],()=>!1);let u=o.omit,i=A(e,o.quality,o.sus,u===1?1:0,u===3?1:0,u===5?1:0),f=_.find(([n])=>n===o.quality);m("#chord-title").textContent=`${t}${f[1]}${o.sus?`sus${o.sus}`:""}${u?`(omit${u})`:""}`,m("#chord-notes").innerHTML=v(i,()=>!1),Y(m("#chord-keys"),i,()=>!1);let p=n=>!T(e,x,n),c=[];for(let n=0;n<W(o.prog);n++){let s=K(o.prog,e,n),b=_.find(([B])=>B===D(o.prog,n))?.[1]??"",a=`${d(s[0])}${b}`,M=`${ne[U(o.prog,n)-1]??"?"}${b}`;c.push(`<li><b>${a}</b><small>${M}</small><ul class="notes">${v(s,p)}</ul></li>`)}m("#prog-title").textContent=`${t} \u9577\u8ABF\u306E${Q.find(([n])=>n===o.prog)[1]}`,m("#prog-list").innerHTML=c.join("")}z();
+<script type="module">function ee(e){return e===0?0:e===1?2:e===2?4:e===3?5:e===4?7:e===5?9:11}function N(e){return(ee(e.letter)+e.acc+12)%12}var _=2;var J=5;function A(e){return e===0?0:e<=2?1:e<=4?2:e<=6?3:e<=9?4:e<=11?5:6}function T(e){return e===0?0:e===1?1:e===2?2:e===3?3:e===4?4:e===5?5:e===6||e===7?6:e===8?7:e===9||e===10?8:e===11||e===12?9:e===13?10:11}function f(e,t){let r=(e.letter+A(t))%7,s=N({letter:e.letter,acc:0}),i=N({letter:r,acc:0}),a=i<s?12:0;return{letter:r,acc:e.acc+T(t)+s-i-a}}var v=[0,2,4,5,8,11,14],q=[0,2,3,5,8,10,13];function E(e,t,r){return f(e,t[r])}function F(e,t){return[f(e,t[0]),f(e,t[1]),f(e,t[2]),f(e,t[3]),f(e,t[4]),f(e,t[5]),f(e,t[6])]}function P(e,t,r){return E(e,t,(r.letter+7-e.letter)%7).acc===r.acc}var c=[0,4,8],b=[0,3,8],$=[0,4,9],y=[0,3,7],d=[0,4,8,13],x=[0,4,8,14],M=[0,3,8,13],C=[0,3,7,12];function H(e,t,r){return r>=e.length?[]:(A(e[r])!==t?[e[r]]:[]).concat(H(e,t,r+1))}function R(e,t){return H(e,t-1,0)}function te(e,t){return e.filter(r=>r<t).concat([t]).concat(e.filter(r=>r>t))}function V(e,t){return te(R(e,3),t)}function w(e,t,r){return r>=t.length?[]:[f(e,t[r])].concat(w(e,t,r+1))}function D(e,t){return w(e,t,0)}function re(e,t,r){return E(e,t,r.degree-1)}function G(e,t,r){return D(re(e,t,r),r.ivs)}var j=[{degree:1,ivs:c},{degree:5,ivs:c},{degree:6,ivs:b},{degree:4,ivs:c}],k=[{degree:6,ivs:b},{degree:4,ivs:c},{degree:5,ivs:c},{degree:1,ivs:c}],K=[{degree:1,ivs:c},{degree:5,ivs:c},{degree:6,ivs:b},{degree:3,ivs:b},{degree:4,ivs:c},{degree:1,ivs:c},{degree:4,ivs:c},{degree:5,ivs:c}],W=[{degree:4,ivs:x},{degree:5,ivs:d},{degree:3,ivs:M},{degree:6,ivs:b}],L=[{degree:4,ivs:x},{degree:3,ivs:d},{degree:6,ivs:M},{degree:5,ivs:M},{degree:1,ivs:d}];var ne="CDEFGAB";function h(e){let t=Math.abs(e.acc),[r,s]=e.acc>=0?["\u266F","\u{1D12A}"]:["\u266D","\u{1D12B}"];return ne[e.letter]+(t%2===1?r:"")+s.repeat(Math.floor(t/2))}var oe=[["maj7",x],["m7",M],["dim7",C],["7",d],["aug",$],["dim",y],["m",b],["",c]];function Y(e,t){let r=oe.find(([,s])=>s.length===t.length&&s.every((i,a)=>i===t[a]));return r?h(e)+r[0]:void 0}function B(e,t,{sus:r,omit:s=[]}={}){let i=r===void 0?t:V(t,r===2?_:J);return D(e,s.reduce((a,p)=>R(a,p),i))}var se=["C","D","E","F","G","A","B"],Q=[[c,"","\u30E1\u30B8\u30E3\u30FC"],[b,"m","\u30DE\u30A4\u30CA\u30FC"],[d,"7","\u30BB\u30D6\u30F3\u30B9"],[x,"maj7","\u30E1\u30B8\u30E3\u30FC\u30BB\u30D6\u30F3\u30B9"],[M,"m7","\u30DE\u30A4\u30CA\u30FC\u30BB\u30D6\u30F3\u30B9"],[$,"aug","\u30AA\u30FC\u30AE\u30E5\u30E1\u30F3\u30C8"],[y,"dim","\u30C7\u30A3\u30DF\u30CB\u30C3\u30B7\u30E5"],[C,"dim7","\u30C7\u30A3\u30DF\u30CB\u30C3\u30B7\u30E5\u30BB\u30D6\u30F3\u30B9"]],X=[[W,"\u738B\u9053\u9032\u884C"],[k,"\u5C0F\u5BA4\u9032\u884C"],[K,"\u30AB\u30CE\u30F3\u9032\u884C"],[j,"\u30DD\u30C3\u30D7\u30D1\u30F3\u30AF\u9032\u884C"],[L,"Just The Two Of Us"]],ue=["I","II","III","IV","V","VI","VII"],o={letter:0,acc:0,mode:v,quality:x,sus:0,omit:0,prog:L},m=e=>document.querySelector(e);function O(e,t,r,s){e.replaceChildren(...t.map(([i,a])=>{let p=document.createElement("button");return p.type="button",p.textContent=a,p.setAttribute("aria-pressed",String(r()===i)),p.addEventListener("click",()=>{s(i),Z()}),p}))}var ce=[0,2,4,5,7,9,11];function z(e,t,r){let s=[],i=-1;for(let u of t){let l=N(u);for(;l<=i;)l+=12;s.push({pos:l,n:u}),i=l}let a=new Map(s.map(u=>[u.pos,u.n])),p=[],S=[],n=0;for(let u=0;u<24;u++){let g=a.get(u),l=g?r(g)?"on out":"on":"",I=g?`<span>${h(g)}</span>`:"";ce.includes(u%12)?(p.push(`<div class="w ${l}">${I}</div>`),n++):S.push(`<div class="b ${l}" style="--x:${n}">${I}</div>`)}e.innerHTML=`<div class="keys">${p.join("")}${S.join("")}</div>`}var U=(e,t)=>e.map(r=>`<li class="${t(r)?"out":""}">${h(r)}</li>`).join("");function Z(){let e={letter:o.letter,acc:o.acc},t=h(e);O(m("#letters"),se.map((n,u)=>[u,n]),()=>o.letter,n=>o.letter=n),O(m("#accs"),[[-1,"\u266D"],[0,"\u266E"],[1,"\u266F"]],()=>o.acc,n=>o.acc=n),O(m("#modes"),[[v,"\u9577\u8ABF"],[q,"\u81EA\u7136\u77ED\u97F3\u968E"]],()=>o.mode,n=>o.mode=n),O(m("#qualities"),Q.map(([n,u])=>[n,`${t}${u}`]),()=>o.quality,n=>o.quality=n),O(m("#sus"),[[0,"\u306A\u3057"],[2,"sus2"],[4,"sus4"]],()=>o.sus,n=>o.sus=n),O(m("#omit"),[[0,"\u306A\u3057"],[1,"omit1"],[3,"omit3"],[5,"omit5"]],()=>o.omit,n=>o.omit=n),O(m("#progs"),X,()=>o.prog,n=>o.prog=n);let r=F(e,o.mode);m("#scale-title").textContent=`${t} ${o.mode===v?"\u9577\u8ABF":"\u81EA\u7136\u77ED\u97F3\u968E"}`,m("#scale-notes").innerHTML=U(r,()=>!1),z(m("#scale-keys"),[...r,r[0]],()=>!1);let s=o.omit,i=B(e,o.quality,{...o.sus?{sus:o.sus}:{},omit:s?[s]:[]}),a=Q.find(([n])=>n===o.quality);m("#chord-title").textContent=`${t}${a[1]}${o.sus?`sus${o.sus}`:""}${s?`(omit${s})`:""}`,m("#chord-notes").innerHTML=U(i,()=>!1),z(m("#chord-keys"),i,()=>!1);let p=n=>!P(e,v,n),S=[];for(let n of o.prog){let u=G(e,v,n),g=u[0],l=Y(g,n.ivs)??h(g),I=`${ue[n.degree-1]}${l.slice(h(g).length)}`;S.push(`<li><b>${l}</b><small>${I}</small><ul class="notes">${U(u,p)}</ul></li>`)}m("#prog-title").textContent=`${t} \u9577\u8ABF\u306E${X.find(([n])=>n===o.prog)[1]}`,m("#prog-list").innerHTML=S.join("")}Z();
 </script>
 </body>
 </html>
